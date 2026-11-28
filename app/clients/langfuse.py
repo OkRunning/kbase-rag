@@ -270,11 +270,14 @@ def propagate_attributes(*args: Any, **kwargs: Any) -> Iterator[None]:
     try:
         from langfuse import propagate_attributes as _propagate_attributes
 
-        with _propagate_attributes(*args, **kwargs):
-            yield None
+        attribute_context = _propagate_attributes(*args, **kwargs)
     except Exception as exc:
-        # Langfuse 上下文传播只是观测层能力，失败时继续执行业务流程。
-        logger.warning(f"[Langfuse] 设置 trace 属性失败，已忽略：{exc}")
+        # 仅在创建观测上下文时降级，避免把业务异常误吞进观测层。
+        logger.warning(f"[Langfuse] 创建 trace 属性上下文失败，已忽略：{exc}")
+        yield None
+        return
+
+    with attribute_context:
         yield None
 
 

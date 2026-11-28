@@ -196,6 +196,23 @@ def node_web_search_mcp(state: QueryGraphState):
             "web_search_docs": web_documents,
             "retrieval_diagnostics": _merge_web_diagnostics(state, diagnostics),
         }
+    except asyncio.CancelledError as exc:
+        # MCP 的连接和请求由 AnyIO 取消作用域管理，超时或连接中断时可能以
+        # CancelledError 结束。该异步调用运行在节点自己的事件循环中，不能把
+        # 它当成工作流级取消；否则 LangGraph 会终止整个查询。
+        diagnostics = {
+            "status": "error",
+            "skip_reason": "web_search_failed",
+            "error_type": type(exc).__name__,
+            "input_count": 1,
+            "output_count": 0,
+            "duration_ms": int((time.perf_counter() - start) * 1000),
+            "tool_call_timeout_seconds": WEB_TOOL_CALL_TIMEOUT_SECONDS,
+            "max_retry_attempts": WEB_MAX_RETRY_ATTEMPTS,
+        }
+        record_retrieval_docs("web", 0)
+        logger.warning(f"【{func_name}】MCP 调用被取消，已降级为空 Web 结果")
+        return _empty_web_result(state, diagnostics)
     except Exception as exc:
         diagnostics = {
             "status": "error",
@@ -212,7 +229,7 @@ def node_web_search_mcp(state: QueryGraphState):
         return _empty_web_result(state, diagnostics)
     finally:
         add_done_task(session_id, func_name, is_stream)
-        logger.info(f"【{func_name}】节点执行完成")
+        logger.info(f"【{func_name}】节点执行结束")
 
 
 from dotenv import load_dotenv

@@ -1,3 +1,6 @@
+"""提供 LLM 客户端初始化、调用观测与熔断降级能力。"""
+
+
 # 环境配置与依赖导入
 import os
 import time
@@ -20,7 +23,6 @@ from app.observability.metrics import (
 )
 # 熔断降级：电路开路时切备用模型或抛 CircuitOpenError 由上层兜底
 from app.utils.alert_utils import llm_failure_monitor, CircuitOpenError
-
 
 # 全局缓存：键为(模型名, JSON输出模式)元组，值为ChatOpenAI实例
 # 作用：避免重复初始化客户端，提升性能，统一实例管理
@@ -163,6 +165,8 @@ class _ObservedLLMClient:
                 self._fallback,
                 time.perf_counter() - start,
             )
+
+
 def _is_opencode_api_base(api_base: Optional[str]) -> bool:
     """
     判断 API 地址是否指向 OpenCode 服务。
@@ -183,6 +187,8 @@ def _is_opencode_api_base(api_base: Optional[str]) -> bool:
 def get_llm_client(model: Optional[str] = None, json_mode: bool = False, _fallback: bool = False) -> _ObservedLLMClient:
     """
     获取带全局缓存和指标观测的 LangChain ChatOpenAI 客户端实例。
+
+    客户端会应用配置中的请求超时和 SDK 重试上限。
 
     Args:
         model: 模型名称，优先级为传入参数、配置文件默认模型、内置默认模型。
@@ -263,7 +269,8 @@ def get_llm_client(model: Optional[str] = None, json_mode: bool = False, _fallba
     if _is_opencode_api_base(lm_config.base_url):
         default_headers = {}
         default_headers.setdefault(
-            "x-opencode-session",str(uuid.uuid4()),
+            # "x-opencode-session", str(uuid.uuid4()),
+            "x-opencode-session", "asadasdaw1223123s",
         )
         default_headers.setdefault("User-Agent", "opencode-langchain")
         # llm_kwargs["default_headers"] = default_headers
@@ -279,6 +286,9 @@ def get_llm_client(model: Optional[str] = None, json_mode: bool = False, _fallba
             streaming=True,  # 全程开启流式：invoke 也逐 chunk 触发 on_chat_model_stream，供 LangGraph stream_mode="messages" 捕获
             extra_body=extra_body,  # 国产模型私有参数透传
             model_kwargs=model_kwargs,  # OpenAI通用参数
+            # 限制单次请求等待时长和 SDK 静默重试次数，避免流式响应长时间占用节点。
+            timeout=lm_config.timeout_seconds,
+            max_retries=lm_config.max_retries,
             callbacks=callbacks,  # Langfuse 未启用时为 None，不影响 LLM 调用。
             default_headers=default_headers
         )
