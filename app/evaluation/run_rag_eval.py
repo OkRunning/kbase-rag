@@ -49,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Send eval traces and scores to Langfuse.",
     )
     parser.add_argument(
+        "--ragas",
+        action="store_true",
+        help="Enable LLM-as-Judge metrics (faithfulness / answer relevancy).",
+    )
+    parser.add_argument(
         "--baseline-report",
         default="",
         help="Path to previous JSON report for baseline comparison.",
@@ -89,6 +94,22 @@ def main() -> int:
         k=args.top_k,
         enable_langfuse=args.langfuse,
     )
+    if args.ragas:
+        from app.evaluation.ragas_judge import run_ragas_judge
+
+        judged = 0
+        for result in results:
+            if result.status != "ok":
+                continue
+            scores = run_ragas_judge(
+                case_id=result.case.case_id,
+                question=result.case.question,
+                answer=result.answer,
+                contexts=result.contexts,
+            )
+            result.metrics.update(scores)
+            judged += 1
+        print(f"ragas_judged_cases={judged}")
     summary = summarize_results(results)
     baseline_comparison = {}
     if args.baseline_report:

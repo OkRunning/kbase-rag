@@ -206,6 +206,35 @@ def fetch_chunks_by_chunk_ids(
     return results
 
 
+def build_item_names_expr(item_names) -> str:
+    """构建 item_name 精确匹配过滤表达式，自动展开空白变体。
+
+    用户/模型书写的条目名可能与库内条目名存在空格差异（如"华为擎云 B730" vs
+    "华为擎云B730"），精确匹配会失配。这里把每个名字同时展开为"原样"与
+    "去空白"两个候选放进 OR 列表：OR 语义下多一个不存在的变体无副作用，
+    却能兜住书写差异导致的 0 召回。
+
+    Args:
+        item_names: 实体解析得到的条目名列表。
+
+    Returns:
+        形如 `item_name in ["a", "b"]` 的过滤表达式片段；入参为空时返回
+        `item_name in []`（由调用方决定是否跳过该过滤）。
+    """
+    variants: list[str] = []
+    for name in item_names or []:
+        text = str(name or "").strip()
+        if text and text not in variants:
+            variants.append(text)
+        compact = "".join(text.split())
+        if compact and compact not in variants:
+            variants.append(compact)
+    from app.utils.escape_milvus_string_utils import escape_milvus_string
+
+    joined = ",".join(f'"{escape_milvus_string(name)}"' for name in variants)
+    return f"item_name in [{joined}]"
+
+
 def create_hybrid_search_requests(dense_vector, sparse_vector, dense_params=None, sparse_params=None, expr=None,
                                   limit=5):
     """构建 Milvus 混合搜索请求对象。

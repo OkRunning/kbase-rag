@@ -7,12 +7,14 @@ from langchain_core.messages import HumanMessage
 
 from app.clients.document_versioning_utils import build_active_document_version_filter, build_active_vector_version_filter
 from app.clients.milvus_utils import (
+    build_item_names_expr,
     create_hybrid_search_requests,
     get_milvus_client,
     hybrid_search,
     normalize_milvus_hits,
 )
 from app.conf.milvus_config import milvus_config
+from app.conf.query_optimization_config import query_optimization_config
 from app.core.load_prompt import load_prompt
 from app.core.logger import logger
 from app.core.tenant_scope import build_tenant_kb_filter
@@ -21,7 +23,6 @@ from app.lm.lm_utils import get_llm_client
 from app.observability.metrics import record_retrieval_docs
 from app.observability.sanitizers import sanitize_for_log
 from app.query_process.agent.state import QueryGraphState
-from app.utils.escape_milvus_string_utils import escape_milvus_string
 from app.utils.task_utils import add_done_task, add_running_task
 
 HYDE_MAX_CHINESE_CHARS = 200
@@ -142,8 +143,11 @@ def node_search_embedding_hyde(state: QueryGraphState):
         # 3.1 获取milvus客户端
         milvus_client = get_milvus_client()
         # 3.2 创建多个 AnnSearchRequest 实例
-        item_names_expr = ",".join(f'"{escape_milvus_string(name)}"' for name in item_names)
-        extra_filters = [f"item_name in [{item_names_expr}]"]
+        # 未抽取到 item_name 时，"item_name in []" 是永假谓词，会导致检索必空；
+        # 灰度开关打开时跳过 item 过滤，与普通检索节点的回退逻辑保持一致。
+        extra_filters: list[str] = []
+        if item_names or not query_optimization_config.enable_empty_item_filter_fallback:
+            extra_filters.append(build_item_names_expr(item_names))
         active_version_filter = build_active_document_version_filter(tenant_id, kb_id, item_names)
         active_vector_filter = build_active_vector_version_filter(tenant_id, kb_id)
         if active_version_filter:

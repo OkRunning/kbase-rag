@@ -76,6 +76,7 @@ class QueryOptimizationConfig:
         enable_rerank_gate: 是否启用 Rerank 前置跳过门控。
         rerank_fallback_enabled: 是否启用 Rerank 降级回退。
         low_confidence_refusal_enabled: 是否启用低置信度拒答。
+        enable_empty_item_filter_fallback: 是否在未抽取到 item_name 时跳过 item 过滤(回退全库检索)。
         evidence_min_rerank_score: Evidence Gate 判定可回答的最低 top rerank 分数。
         evidence_min_docs: Evidence Gate 判定可回答的最低证据数量。
         allow_external_only: 是否允许仅依赖外部 Web 证据生成答案。
@@ -90,6 +91,7 @@ class QueryOptimizationConfig:
     enable_rerank_gate: bool
     rerank_fallback_enabled: bool
     low_confidence_refusal_enabled: bool
+    enable_empty_item_filter_fallback: bool
     evidence_min_rerank_score: float
     evidence_min_docs: int
     allow_external_only: bool
@@ -106,6 +108,7 @@ query_optimization_config = QueryOptimizationConfig(
     enable_rerank_gate=_env_bool("QUERY_ENABLE_RERANK_GATE", False),
     rerank_fallback_enabled=_env_bool("QUERY_RERANK_FALLBACK_ENABLED", True),
     low_confidence_refusal_enabled=_env_bool("QUERY_LOW_CONFIDENCE_REFUSAL_ENABLED", False),
+    enable_empty_item_filter_fallback=_env_bool("QUERY_ENABLE_EMPTY_ITEM_FILTER_FALLBACK", False),
     evidence_min_rerank_score=_env_float("QUERY_EVIDENCE_MIN_RERANK_SCORE", 0.45),
     evidence_min_docs=_env_int("QUERY_EVIDENCE_MIN_DOCS", 1),
     allow_external_only=_env_bool("QUERY_ALLOW_EXTERNAL_ONLY", False),

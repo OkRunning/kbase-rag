@@ -31,6 +31,33 @@ def extract_chunk_id(document: Any) -> str:
     return ""
 
 
+def extract_contexts(documents: Iterable[Any]) -> List[str]:
+    """从检索结果文档中提取切片文本,供 LLM-as-Judge 指标使用。
+
+    Args:
+        documents: 检索或重排序节点返回的文档列表。
+
+    Returns:
+        切片文本列表,保持顺序;未识别结构时跳过该条。
+    """
+    contexts: List[str] = []
+    for document in documents or []:
+        if not isinstance(document, dict):
+            continue
+        entity = document.get("entity") if isinstance(document.get("entity"), dict) else {}
+        text = (
+            document.get("text")
+            or document.get("content")
+            or entity.get("content")
+            or entity.get("text")
+            or ""
+        )
+        text = str(text).strip()
+        if text:
+            contexts.append(text)
+    return contexts
+
+
 def extract_chunk_ids(documents: Iterable[Any]) -> List[str]:
     """批量提取 chunk ID 并保持顺序去重。
 

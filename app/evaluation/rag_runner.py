@@ -11,7 +11,7 @@ setup_tracing()
 
 from app.core.logger import logger
 from app.evaluation.langfuse_eval import eval_trace, score_result
-from app.evaluation.metrics import evaluate_case_result, extract_chunk_ids
+from app.evaluation.metrics import evaluate_case_result, extract_chunk_ids, extract_contexts
 from app.evaluation.schemas import EvalCase, EvalResult
 from app.observability.checkpoints import build_langgraph_config
 from app.query_process.agent.main_graph import query_app
@@ -85,6 +85,7 @@ def run_eval_case(
             result.answer = answer
             result.retrieved_chunk_ids = retrieved_ids
             result.reranked_chunk_ids = reranked_ids
+            result.contexts = extract_contexts(final_state.get("reranked_docs") or [])
             result.metrics = evaluate_case_result(
                 case=case,
                 answer=answer,

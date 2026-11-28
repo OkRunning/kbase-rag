@@ -10,10 +10,21 @@
 1. 识别用户意图 intent，候选值包括：qa、compare、summary、procedure、troubleshooting、realtime、chitchat、other。
 2. 识别 query_type，候选值包括：fact、procedure、comparison、troubleshooting、summary、realtime、chitchat、unknown。
 3. 抽取 entities，至少包含 item_names、model_numbers、parts、error_codes 四个字段，均为数组。
-4. 判断 need_item_name：当前问题是否必须知道具体商品名称才能继续回答。
+   其中 item_names 的定义是：问题中提到的"知识库条目名称"，包括：
+   (a) 商品/设备的完整名称（含品牌、型号，不要省略型号部分）；
+   (b) 文档、手册、法规等知识库条目的完整名称（问题中以书名号《》出现时，去掉书名号后完整抽取）。
+   抽取规则：
+   - 必须抽取完整名称，不要截断或缩写，例如"华为显示器 B3-211H"不要只抽"华为显示器"；
+   - 《个人贷款管理办法》应抽取为"个人贷款管理办法"，不要只抽"个人贷款"；
+   - 检索按条目名精确匹配，宁可多保留完整候选，也不要漏抽；
+   - 问题确实没有提到任何条目时，item_names 允许为空。
+4. 判断 need_item_name：是否必须追问用户获取条目名才能继续。判断标准：
+   - 仅当缺少条目名导致完全无法理解用户在问什么时为 true（例如用户想查某商品的操作步骤，但完全没说哪种商品，且历史会话中也无指代可消解）；
+   - 只要问题意图清晰、检索环节可以给出有用回答，即使未提及具体条目名也为 false；
+   - 法规、制度、文档类问题，即使未提及具体法规/文档名称，也应为 false，交给检索和证据门控判断，不要用追问拦截；
+   - 问题中已明确给出条目名时一律为 false，不需要追问。
 5. 结合历史会话完成指代消解，生成 rewritten_query。
-6. 如果问题不需要具体商品名称，item_names 允许为空。
-7. 如果判断需要追问用户，请在 clarification_hint 中给出简短提示。
+6. 如果判断需要追问用户，请在 clarification_hint 中给出简短提示。
 
 输出格式如下：
 {{
@@ -29,3 +40,11 @@
     "error_codes": []
   }}
 }}
+
+示例：
+- 问题："根据《个人贷款管理办法》，用于个人消费的贷款期限最长不超过几年？"
+  → intent=qa, query_type=fact, item_names=["个人贷款管理办法"], model_numbers=[], need_item_name=false（问题已含条目名，无需追问）。
+- 问题："华为显示器 B3-211H 关于儿童健康应该注意什么？"
+  → item_names=["华为显示器 B3-211H"]（保留完整型号），model_numbers=["B3-211H"]。
+- 问题："怎么设置局部烫金区域？"
+  → 若问题未提到任何商品或文档条目，item_names=[]（允许为空）。
