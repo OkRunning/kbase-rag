@@ -1,5 +1,6 @@
 """Web Search 节点 Step 3 单元测试。"""
 
+import asyncio
 import json
 import unittest
 from types import SimpleNamespace
@@ -79,6 +80,38 @@ class NodeWebSearchMcpStep3Test(unittest.TestCase):
         self.assertEqual(diagnostics["status"], "error")
         self.assertEqual(diagnostics["skip_reason"], "web_search_failed")
         self.assertEqual(diagnostics["error_type"], "TimeoutError")
+
+    def test_web_mcp_cancellation_returns_empty_result(self):
+        """验证 MCP 内部取消不会终止整个查询工作流。
+
+        Returns:
+            None.
+        """
+
+        async def fake_mcp_tool_call(query):
+            """模拟 MCP 连接被 AnyIO 取消作用域中止。
+
+            Args:
+                query: Web 搜索查询。
+
+            Raises:
+                asyncio.CancelledError: 模拟 MCP 连接取消。
+            """
+            raise asyncio.CancelledError()
+
+        with (
+            patch.object(web_module, "add_running_task", return_value=None),
+            patch.object(web_module, "add_done_task", return_value=None),
+            patch.object(web_module, "record_retrieval_docs", return_value=None),
+            patch.object(web_module, "mcp_tool_call", side_effect=fake_mcp_tool_call),
+        ):
+            result = web_module.node_web_search_mcp(self._state(use_web=True))
+
+        self.assertEqual(result["web_search_docs"], [])
+        diagnostics = result["retrieval_diagnostics"]["web"]
+        self.assertEqual(diagnostics["status"], "error")
+        self.assertEqual(diagnostics["skip_reason"], "web_search_failed")
+        self.assertEqual(diagnostics["error_type"], "CancelledError")
 
     def test_web_documents_are_normalized(self):
         """验证 Web Search 结果补齐来源、URL、域名和可信度字段。
