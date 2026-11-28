@@ -27,8 +27,7 @@ app/
 ├── clients/              # 各种客户端工具
 │   ├── milvus_utils.py  # Milvus 向量数据库工具
 │   ├── minio_utils.py   # MinIO 文件存储工具
-│   ├── mongo_history_utils.py    # MongoDB 历史记录工具
-│   └── neo4j_utils.py   # Neo4j 知识图谱工具
+│   └── mongo_history_utils.py    # MongoDB 历史记录工具
 ├── conf/                # 配置模块
 │   ├── bailian_mcp_config.py
 │   ├── embedding_config.py
@@ -91,7 +90,6 @@ app/
 - 混合检索（RRF 融合向量检索和网络搜索）
 - 商品名称确认
 - HyDE 检索增强
-- 知识图谱查询
 - 重排序优化
 - 流式响应输出
 - 对话历史管理
@@ -104,7 +102,6 @@ app/
 - Milvus 向量数据库
 - MongoDB
 - MinIO
-- Neo4j（可选）
 
 ### 安装依赖
 
@@ -128,7 +125,7 @@ MONGODB_URL=mongodb://localhost:27017
 MINIO_ENDPOINT=localhost:9000
 MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin
-MINIO_BUCKET_NAME=ai-project
+MINIO_BUCKET_NAME=kbase-rag
 
 # LLM 配置
 OPENAI_API_KEY=your-api-key
