@@ -50,6 +50,7 @@ class ImportGraphState(TypedDict):
     # --- 流程控制标记 ---
     is_md_read_enabled: bool  # 是否启用 Markdown 读取路径
     is_pdf_read_enabled: bool  # 是否启用 PDF 读取路径
+    is_office_read_enabled: bool  # 是否启用 Office 读取路径 (docx/pptx/xlsx/doc/ppt/xls)
 
     # --- 切块相关 ---
     is_normal_split_enabled: bool
@@ -62,6 +63,9 @@ class ImportGraphState(TypedDict):
     local_file_path: str  # 原始输入文件路径
     file_title: str  # 文件标题（文件名去后缀）
     pdf_path: str  # PDF 文件路径 (如果输入是PDF)
+    office_path: str  # Office 文件路径 (如果输入是 docx/pptx/xlsx 等)
+    office_probe: dict  # Office 复杂度探测结果（信号/分数/路由判定）
+    parse_backend: str  # 实际使用的解析后端，例如 markitdown / libreoffice+mineru
     md_path: str  # Markdown 文件路径 (转换后或直接输入的)
     split_path: str  # 分块后的文件路径
     embeddings_path: str  # 向量数据库文件路径
@@ -98,6 +102,7 @@ graph_default_state: ImportGraphState = {
     "milvus_insert_count": 0,
     "is_pdf_read_enabled": False,
     "is_md_read_enabled": False,
+    "is_office_read_enabled": False,
     "is_normal_split_enabled": True,
     "is_silicon_flow_api_enabled": True,
     "is_advanced_split_enabled": False,
@@ -105,6 +110,9 @@ graph_default_state: ImportGraphState = {
     "local_dir": "",
     "local_file_path": "",
     "pdf_path": "",
+    "office_path": "",
+    "office_probe": {},
+    "parse_backend": "",
     "md_path": "",
     "file_title": "",
     "split_path": "",

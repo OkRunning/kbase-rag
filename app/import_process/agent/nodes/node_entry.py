@@ -4,6 +4,7 @@ from pathlib import Path
 from app.core.logger import logger
 from app.import_process.agent.state import ImportGraphState
 from app.observability.sanitizers import sanitize_for_log
+from app.utils.office_probe import SUPPORTED_OFFICE_EXTS
 from app.utils.task_utils import add_running_task, add_done_task
 
 
@@ -36,6 +37,11 @@ def node_entry(state: ImportGraphState) -> ImportGraphState:
     elif local_file_path.endswith(".md"):
         state["is_md_read_enabled"] = True
         state["md_path"] = local_file_path
+
+    elif Path(local_file_path).suffix.lower() in SUPPORTED_OFFICE_EXTS:
+        state["is_office_read_enabled"] = True
+        state["office_path"] = local_file_path
+
     else:
         logger.info(f"【{func_name}】节点处理，不支持的文件类型:{local_file_path}")
 

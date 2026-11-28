@@ -12,6 +12,7 @@ from app.import_process.agent.state import ImportGraphState, create_default_stat
 from app.import_process.agent.nodes.node_entry import node_entry  # 入口节点：初始化参数、校验输入
 from app.import_process.agent.nodes.node_document_version_prepare import node_document_version_prepare  # 版本准备：创建pending版本并判断是否跳过
 from app.import_process.agent.nodes.node_pdf_to_md import node_pdf_to_md  # PDF转MD：解析PDF文件为markdown格式
+from app.import_process.agent.nodes.node_office_to_md import node_office_to_md  # Office转MD：探针路由 + MarkItDown/LibreOffice解析
 from app.import_process.agent.nodes.node_md_img import node_md_img  # MD图片处理：提取/下载markdown中的图片、修复图片路径
 from app.import_process.agent.nodes.node_document_split import node_document_split  # 文档分块：将长文档切分为符合模型要求的小片段
 from app.import_process.agent.nodes.node_item_name_recognition import \
@@ -32,6 +33,7 @@ workflow = StateGraph(ImportGraphState)
 workflow.add_node("node_entry", observe_node("import", "node_entry", node_entry))
 workflow.add_node("node_document_version_prepare", observe_node("import", "node_document_version_prepare", node_document_version_prepare))
 workflow.add_node("node_pdf_to_md", observe_node("import", "node_pdf_to_md", node_pdf_to_md))
+workflow.add_node("node_office_to_md", observe_node("import", "node_office_to_md", node_office_to_md))
 workflow.add_node("node_md_img", observe_node("import", "node_md_img", node_md_img))
 workflow.add_node("node_item_name_recognition", observe_node("import", "node_item_name_recognition", node_item_name_recognition))
 workflow.add_node("node_document_split", observe_node("import", "node_document_split", node_document_split))
@@ -52,7 +54,7 @@ def route_after_entry(state: ImportGraphState) -> str:
     Returns:
         下一个分支名称或 END。
     """
-    if state["is_md_read_enabled"] or state["is_pdf_read_enabled"]:
+    if state["is_md_read_enabled"] or state["is_pdf_read_enabled"] or state["is_office_read_enabled"]:
         return "version_prepare"
     return END
 
@@ -78,13 +80,38 @@ def route_after_version_prepare(state: ImportGraphState) -> str:
         return "md_deal"
     if state["is_pdf_read_enabled"]:
         return "pdf_deal"
+    if state["is_office_read_enabled"]:
+        return "office_deal"
     return END
 
 
 workflow.add_conditional_edges("node_document_version_prepare", route_after_version_prepare, {
     "md_deal": "node_md_img",
     "pdf_deal": "node_pdf_to_md",
+    "office_deal": "node_office_to_md",
     END: END,
+})
+
+
+def route_after_office(state: ImportGraphState) -> str:
+    """根据 Office 解析结果决定后续链路。
+
+    Args:
+        state: 导入 LangGraph State。
+
+    Returns:
+        下一个节点名称。
+    """
+    # 复杂文档经 LibreOffice 转 PDF，复用 MinerU 链路
+    if state["is_pdf_read_enabled"] and not state["md_content"]:
+        return "pdf_deal"
+    # 简单文档已由 MarkItDown 产出 md，直接进入图片处理
+    return "md_deal"
+
+
+workflow.add_conditional_edges("node_office_to_md", route_after_office, {
+    "pdf_deal": "node_pdf_to_md",
+    "md_deal": "node_md_img",
 })
 
 workflow.add_edge("node_pdf_to_md", "node_md_img")

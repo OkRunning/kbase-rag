@@ -113,6 +113,7 @@ class EvalResult:
         answer: 模型答案。
         retrieved_chunk_ids: 检索阶段命中的 chunk ID。
         reranked_chunk_ids: Rerank 后命中的 chunk ID。
+        contexts: Rerank 后切片文本(供 LLM-as-Judge 指标使用)。
         metrics: 指标名称到分值的映射。
         trace_id: Langfuse trace ID。
         trace_url: Langfuse trace URL。
@@ -125,6 +126,7 @@ class EvalResult:
     answer: str = ""
     retrieved_chunk_ids: List[str] = field(default_factory=list)
     reranked_chunk_ids: List[str] = field(default_factory=list)
+    contexts: List[str] = field(default_factory=list)
     metrics: Dict[str, float] = field(default_factory=dict)
     trace_id: str = ""
     trace_url: str = ""
