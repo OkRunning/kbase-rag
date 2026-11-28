@@ -16,7 +16,6 @@
 - **向量数据库**：Milvus
 - **文件存储**：MinIO
 - **历史记录**：MongoDB
-- **知识图谱**：Neo4j
 - **Embedding 模型**：BGE-M3
 - **重排序模型**：BGE-Reranker
 - **LLM**：支持多种大语言模型接入
